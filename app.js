@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const storageKey = 'holly-link-desk:v1:' + location.pathname.replace(/index\.html$/, '').replace(/\/$/, '');
   let state, startupWarning = '', tab = 'all', page = 1, pendingImport = null;
-  let messageId = '', messageFollow = false, messageDrafts = {};
+  let messageId = '';
   const PAGE_SIZE = 20;
   try {
     const stored = localStorage.getItem(storageKey);
@@ -139,16 +139,13 @@
     catch {const field=el('textarea');field.value=text;field.style.position='fixed';field.style.opacity='0';const host=document.querySelector('dialog[open]')||document.body;host.append(field);field.select();let copied=false;try{copied=document.execCommand('copy');}catch{}field.remove();if(copied)toast('本文をコピーしました');else toast('コピーできませんでした。本文の確認画面で選択してコピーしてください。');return copied;}
   }
   async function copyMessage(lead) {if(!await clipboard(C.buildMessage(lead,state.settings)))openMessage(lead.id);}
-  function openMessage(id) {messageId=id;messageFollow=false;const lead=state.leads.find(x=>x.id===id);messageDrafts={message:C.buildMessage(lead,state.settings),followUpMessage:C.buildMessage(lead,state.settings,true)};$('messageTitle').textContent=lead.name;renderMessage();$('messageDialog').showModal();}
-  function renderMessage() {$('messageText').value=messageDrafts[messageFollow?'followUpMessage':'message'];$('firstMessageTab').classList.toggle('selected',!messageFollow);$('followMessageTab').classList.toggle('selected',messageFollow);$('firstMessageTab').setAttribute('aria-pressed',!messageFollow);$('followMessageTab').setAttribute('aria-pressed',messageFollow);}
-  function switchMessage(follow) {messageDrafts[messageFollow?'followUpMessage':'message']=$('messageText').value;messageFollow=follow;renderMessage();}
-  $('firstMessageTab').onclick=()=>switchMessage(false);$('followMessageTab').onclick=()=>switchMessage(true);
-  $('resetMessage').onclick=()=>{const lead={...state.leads.find(x=>x.id===messageId),message:'',followUpMessage:''};messageDrafts[messageFollow?'followUpMessage':'message']=C.buildMessage(lead,state.settings,messageFollow);renderMessage();};
+  function openMessage(id) {messageId=id;const lead=state.leads.find(x=>x.id===id);$('messageTitle').textContent=lead.name;$('messageText').value=C.buildMessage(lead,state.settings);$('messageDialog').showModal();}
+  $('resetMessage').onclick=()=>{const lead={...state.leads.find(x=>x.id===messageId),message:''};$('messageText').value=C.buildMessage(lead,state.settings);};
   $('copyPreview').onclick=()=>clipboard($('messageText').value);
-  $('messageForm').onsubmit=event=>{event.preventDefault();messageDrafts[messageFollow?'followUpMessage':'message']=$('messageText').value;if(Object.values(messageDrafts).some(x=>x.length>12000)){toast('本文は12,000文字以内で保存してください。');return;}state.leads=state.leads.map(x=>x.id===messageId?{...x,...messageDrafts}:x);persist();$('messageDialog').close();toast('店舗専用の本文を保存しました');};
-  function openSettings() {$('settingsName').value=state.settings.userName;$('settingsCompany').value=state.settings.companyName;$('settingsUrl').value=state.settings.serviceUrl;$('settingsFirst').value=state.settings.firstTemplate;$('settingsFollow').value=state.settings.followTemplate;$('settingsError').hidden=true;$('settingsDialog').showModal();}
+  $('messageForm').onsubmit=event=>{event.preventDefault();const message=$('messageText').value;if(message.length>12000){toast('本文は12,000文字以内で保存してください。');return;}state.leads=state.leads.map(x=>x.id===messageId?{...x,message}:x);persist();$('messageDialog').close();toast('店舗専用の本文を保存しました');};
+  function openSettings() {$('settingsName').value=state.settings.userName;$('settingsCompany').value=state.settings.companyName;$('settingsUrl').value=state.settings.serviceUrl;$('settingsFirst').value=state.settings.firstTemplate;$('settingsError').hidden=true;$('settingsDialog').showModal();}
   $('navSettings').onclick=openSettings;$('profileBtn').onclick=openSettings;
-  $('settingsForm').onsubmit=event=>{event.preventDefault();try{state.settings=C.normalizeSettings({userName:$('settingsName').value,companyName:$('settingsCompany').value,serviceUrl:$('settingsUrl').value,firstTemplate:$('settingsFirst').value,followTemplate:$('settingsFollow').value});persist();render();$('settingsDialog').close();toast('設定を保存しました');}catch(error){$('settingsError').textContent=error.message;$('settingsError').hidden=false;}};
+  $('settingsForm').onsubmit=event=>{event.preventDefault();try{state.settings=C.normalizeSettings({...state.settings,userName:$('settingsName').value,companyName:$('settingsCompany').value,serviceUrl:$('settingsUrl').value,firstTemplate:$('settingsFirst').value});persist();render();$('settingsDialog').close();toast('設定を保存しました');}catch(error){$('settingsError').textContent=error.message;$('settingsError').hidden=false;}};
   function download(content,name,type) {const url=URL.createObjectURL(new Blob([content],{type}));const a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);}
   const stamp=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
   $('dataBtn').onclick=()=>{$('dataDialog').showModal();};
