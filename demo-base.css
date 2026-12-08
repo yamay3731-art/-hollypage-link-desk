@@ -4,3 +4,5 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important;transform:none!important}.motion-enabled .reveal{opacity:1!important}.hero-photo:before{transform:scaleX(0)!important}}
 
 .hero-photo img{max-height:none}.hero-photo figcaption{left:32px;right:auto}.hero-photo .photo img{min-height:100%}
+
+@media(max-width:600px){h2 span,h3 span{white-space:nowrap}}
