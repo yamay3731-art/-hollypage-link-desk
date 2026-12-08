@@ -51,6 +51,10 @@
     if (values.includes(selected)) $('industryFilter').value = selected;
   }
   function render() {
+    for (const lead of state.leads) {
+      const demoPath = window.HOLLY_DEMOS?.[lead.id];
+      if (demoPath && !lead.demoUrl) lead.demoUrl = 'https://yamay3731-art.github.io/-hollypage-link-desk/' + demoPath;
+    }
     const counts=C.stats(state.leads), excluded=tab==='excluded', percent=counts.total?Math.round(counts.sent/counts.total*100):0;
     $('navCount').textContent=counts.total; $('excludedCount').textContent=counts.excluded;
     $('sentCount').textContent=counts.sent; $('totalCount').textContent=`/ ${counts.total}件`; $('pendingCount').textContent=counts.pending;
@@ -93,7 +97,12 @@
       const target=lead.lineUrl||lead.contactUrl||lead.homeUrl;
       node.append(el('p','card-url',lead.lineUrl?'公式LINE：'+lead.lineUrl:'HP経由：'+(target||'未登録')));
       const actions=el('div','card-actions'),contact=link(lead.lineUrl?'LINEを開く ↗':'送信先を開く ↗',target,'button button-green');
-      actions.append(contact||button('連絡先を登録','button button-light',()=>openEdit(lead.id)),button('本文をコピー','button button-light',()=>copyMessage(lead)));
+      const copyActions=el('div','copy-actions');
+      copyActions.append(button('本文をコピー','button button-light',()=>copyMessage(lead)));
+      const completedDemo=window.HOLLY_DEMOS?.[lead.id];
+      const demoAction=link('デモ制作',completedDemo?new URL(completedDemo,location.href).href:lead.demoUrl,'button button-demo');
+      if(demoAction) { demoAction.setAttribute('aria-label',`${lead.name}の完成デモを開く`);copyActions.append(demoAction); }
+      actions.append(contact||button('連絡先を登録','button button-light',()=>openEdit(lead.id)),copyActions);
       node.append(actions);
       const links=el('div','card-links'),home=link('今のHPを見る ↗',lead.homeUrl);if(home)links.append(home);
       const demo=link('デモを見る ↗',lead.demoUrl);links.append(demo||button('＋ デモを登録','text-button',()=>{openEdit(lead.id);$('leadDemo').focus();}));

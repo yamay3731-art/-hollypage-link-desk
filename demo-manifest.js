@@ -1,0 +1,22 @@
+window.HOLLY_DEMOS = Object.freeze({
+  "jp-20261207-01": "demo-wiz.html",
+  "jp-20261207-02": "demo-unique.html",
+  "jp-20261207-03": "demo-carol21.html",
+  "jp-20261207-04": "demo-katy.html",
+  "jp-20261207-05": "demo-ravish.html",
+  "jp-20261207-06": "demo-cut-stage.html",
+  "jp-20261207-07": "demo-wada.html",
+  "jp-20261207-08": "demo-yoshino.html",
+  "jp-20261207-09": "demo-koitabashi.html",
+  "jp-20261207-10": "demo-horiike.html",
+  "jp-20261207-11": "demo-katayama.html",
+  "jp-20261207-12": "demo-sugita.html",
+  "jp-20261207-13": "demo-clair.html",
+  "jp-20261207-14": "demo-donnyha.html",
+  "jp-20261207-15": "demo-doi.html",
+  "jp-20261207-16": "demo-p-music.html",
+  "jp-20261207-17": "demo-matsumoto.html",
+  "jp-20261207-18": "demo-yasuragi.html",
+  "jp-20261207-19": "demo-shinkai.html",
+  "jp-20261207-20": "demo-otonano-piano.html"
+});
