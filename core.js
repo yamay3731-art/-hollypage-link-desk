@@ -21,9 +21,13 @@
     firstTemplate:PREVIOUS_SETTINGS.firstTemplate.replace('御店のホームページを拝見しました。\n{ご提案}\n','ホームページの制作について、ご案内したくご連絡いたしました。\n'),
     followTemplate:PREVIOUS_SETTINGS.followTemplate.replace('スマートフォンでの表示やお問い合わせ導線の改善に加え、','ホームページ制作に加え、')
   };
-  const DEFAULT_SETTINGS = {
+  const BESPOKE_DEMO_SETTINGS = {
     ...GENTLE_SETTINGS, instagramUrl:'',
     firstTemplate:'{店名}様\n\n突然のご連絡失礼いたします。\n\n札幌でホームページ制作「{会社名}」を運営しております、{担当者}と申します。\n\nホームページの制作について、ご案内したくご連絡いたしました。\n御店のホームページを拝見し、制作見本を勝手ながら、ご用意しましたので、ご覧いただけますと幸いです！\n\n▼デモサイト\n{デモURL}\n（掲載写真はイメージです）\n\nスマートフォンからもご覧いただきやすいよう、内容を1列にまとめ、ご予約のボタンを上の方に配置しました。\nお客様が必要な情報を見つけやすく、ご予約へも進みやすいように工夫しております。\n\nまた、ホームページ制作とあわせて、予約・顧客管理や、日々の入力・集計作業などを効率化する自動化ツールの開発も承っております。\n「こんな仕組みがあったら便利」「毎回の作業に時間がかかる」といったお困りごとも、お気軽にご相談ください。\n\n見本の手直しや作り直し、業務のお悩みも含め、オンラインで無料でご相談いただけます。\nご興味がございましたら、お気軽にお返事ください。\n\n{署名}'
+  };
+  const DEFAULT_SETTINGS = {
+    ...BESPOKE_DEMO_SETTINGS,
+    firstTemplate:"{店名}様\n\n突然のご連絡失礼いたします。\n札幌でホームページ制作「{会社名}」を運営しております、{担当者}と申します。\n\nホームページ制作について、ご案内したくご連絡いたしました。\n制作のイメージとしてご覧いただけるデモサイトを、以下のページで紹介しております。\n\n▼デモ制作の紹介\nhttps://demo.hollypage.jp/designs/\n\nまた、ホームページ制作とあわせて、予約・顧客管理や、日々の入力・集計作業などを効率化する自動化ツールの開発も承っております。\n「こんな仕組みがあったら便利」「毎回の作業に時間がかかる」といったお困りごとも、お気軽にご相談ください。\n\nホームページや業務のお悩みについて、オンラインでのご相談を無料で承っております。\nご興味がございましたら、お返事いただけますと幸いです。\n\n{署名}"
   };
   const TEXT_FIELDS = ['id','name','region','industry','issue','proposal','phone','email','lineUrl','homeUrl','contactUrl','evidenceUrl','demoUrl','checkedAt','salesCheck','checkedPages','excludeReason','notes','message','followUpMessage','sentAt','sentBy'];
   const URL_FIELDS = ['lineUrl','homeUrl','contactUrl','evidenceUrl','demoUrl'];
@@ -72,7 +76,7 @@
     const oldSettings = {...settings};
     const legacyFirst = settings.firstTemplate === LEGACY_SETTINGS.firstTemplate;
     const legacyFollow = settings.followTemplate === LEGACY_SETTINGS.followTemplate;
-    const updateFirst = legacyFirst || settings.firstTemplate === PREVIOUS_SETTINGS.firstTemplate || settings.firstTemplate === GENTLE_SETTINGS.firstTemplate;
+    const updateFirst = legacyFirst || settings.firstTemplate === PREVIOUS_SETTINGS.firstTemplate || settings.firstTemplate === GENTLE_SETTINGS.firstTemplate || settings.firstTemplate === BESPOKE_DEMO_SETTINGS.firstTemplate;
     const updateFollow = legacyFollow || settings.followTemplate === PREVIOUS_SETTINGS.followTemplate;
     if (updateFirst || updateFollow) {
       for (const lead of leads) {
