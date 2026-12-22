@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const storageKey = 'holly-link-desk:v1:' + location.pathname.replace(/index\.html$/, '').replace(/\/$/, '');
   let state, startupWarning = '', tab = 'all', page = 1, pendingImport = null;
-  let messageId = '';
+  let messageId = '', messageBaseline = '';
   const PAGE_SIZE = 20;
   try {
     const stored = localStorage.getItem(storageKey);
@@ -64,7 +64,7 @@
     $('navLeads').classList.toggle('active',!excluded); $('navExcluded').classList.toggle('active',excluded);
     $('pageTitle').replaceChildren(document.createTextNode(excluded?'除外した店舗':'営業先リスト'),el('span','title-dot','.'));
     $('breadcrumbTitle').textContent=excluded?'除外した店舗':'営業先リスト';
-    $('pageDescription').textContent=excluded?'対象外と判断した理由を、次の確認につなげる。':'見つける。確認する。次のつながりへ。';
+    $('pageDescription').textContent=excluded?'対象外と判断した理由を、次の確認につなげる。':'本文を確認 → コピー → 連絡 → 送信記録';
     document.querySelector('.status-tabs').hidden=excluded;
     document.querySelectorAll('[data-filter]').forEach(node=>{const active=node.dataset.filter===tab;node.classList.toggle('selected',active);node.setAttribute('aria-pressed',active);});
     const list=filtered(); page=Math.max(1,Math.min(page,Math.ceil(list.length/PAGE_SIZE)||1));
@@ -76,7 +76,7 @@
       const next=button('次へ →','button button-light',()=>{page++;render();$('main').scrollIntoView();}); next.disabled=page===Math.ceil(list.length/PAGE_SIZE);
       $('pagination').append(previous,el('span','',`${page} / ${Math.ceil(list.length/PAGE_SIZE)}`),next);
     }
-    const next=state.leads.find(x=>x.status==='pending');
+    const next=nextWork();
     $('nextDock').hidden=excluded; $('nextName').textContent=next?next.name:'すべての店舗の確認が完了しました'; $('nextBtn').disabled=!next;
     $('profileName').textContent=state.settings.userName||'利用者を設定'; $('profileAvatar').textContent=[...(state.settings.userName||'H')][0];
     const dates=state.leads.map(x=>x.checkedAt).filter(Boolean).sort(); $('dataDate').textContent=dates.length?'リスト確認日 '+dates.at(-1):'確認日未設定';
@@ -89,27 +89,22 @@
     if (excluded) node.append(el('p','excluded-reason',lead.excludeReason||'除外理由未記入'));
     else {
       const row=el('div','status-row'),label=el('label','sent-check'),check=el('input');check.type='checkbox';check.checked=lead.status==='sent';check.setAttribute('aria-label',`${lead.name}を送信済みにする`);
-      check.addEventListener('change',()=>{state=C.setSent(state,lead.id,check.checked,state.settings.userName);persist();render();toast(check.checked?'送信済みとして記録しました':'未送信に戻しました');});
+      check.addEventListener('change',()=>{const before=state,sent=check.checked;state=C.setSent(state,lead.id,sent,state.settings.userName);if(!persist()){state=before;check.checked=lead.status==='sent';return;}render();toast(sent?'送信済みとして記録しました':'未送信に戻しました');});
       label.append(check,document.createTextNode('送信済み'));row.append(label);
       if (lead.status==='sent') row.append(el('span','sent-meta',`${date(lead.sentAt)} · ${lead.sentBy||'未設定'}`));
       node.append(row);
-      const issue=el('div','issue-box');issue.append(el('strong','','確認できた改善点'),el('p','',lead.issue||'未確認'));node.append(issue);
       const target=lead.lineUrl||lead.contactUrl||lead.homeUrl;
       node.append(el('p','card-url',lead.lineUrl?'公式LINE：'+lead.lineUrl:'HP経由：'+(target||'未登録')));
-      const actions=el('div','card-actions'),contact=link(lead.lineUrl?'LINEを開く ↗':'送信先を開く ↗',target,'button button-green');
+      const actions=el('div','card-actions'),contact=button('本文・連絡先を開く','button button-green',()=>openMessage(lead.id));
       const copyActions=el('div','copy-actions');
       copyActions.append(button('本文をコピー','button button-light',()=>copyMessage(lead)));
-      const completedDemo=window.HOLLY_DEMOS?.[lead.id];
-      const demoAction=link('デモ制作',completedDemo?new URL(completedDemo,location.href).href:lead.demoUrl,'button button-demo');
-      if(demoAction) { demoAction.setAttribute('aria-label',`${lead.name}の完成デモを開く`);copyActions.append(demoAction); }
       actions.append(contact||button('連絡先を登録','button button-light',()=>openEdit(lead.id)),copyActions);
       node.append(actions);
       const links=el('div','card-links'),home=link('今のHPを見る ↗',lead.homeUrl);if(home)links.append(home);
-      const demo=link('デモを見る ↗',lead.demoUrl);links.append(demo||button('＋ デモを登録','text-button',()=>{openEdit(lead.id);$('leadDemo').focus();}));
-      links.append(button('本文を確認 →','text-button preview-link',()=>openMessage(lead.id)));node.append(links);
+      node.append(links);
     }
     const details=el('details','card-details');details.append(el('summary','','調査情報・連絡先を確認'));
-    const dl=el('dl');
+    const dl=el('dl');dl.append(el('dt','','確認できた改善点'),el('dd','',lead.issue||'未確認'));
     [['改善案',lead.proposal],['電話',lead.phone||'未確認'],['メール',lead.email||'未確認'],['公式LINE',lead.lineUrl||'HP経由'],['サイト確認日',lead.checkedAt||'未確認'],['営業拒否表記の確認',lead.salesCheck||'未確認'],['確認範囲',lead.checkedPages||'未確認'],['自分用メモ',lead.notes||'未記入']].forEach(([label,value])=>dl.append(el('dt','',label),el('dd','',value)));
     const evidence=link('根拠ページを見る ↗',lead.evidenceUrl);if(evidence){dl.append(el('dt','','根拠URL'));const dd=el('dd');dd.append(evidence);dl.append(dd);}details.append(dl);node.append(details);return node;
   }
@@ -119,8 +114,8 @@
   document.querySelectorAll('[data-filter]').forEach(node=>node.onclick=()=>changeTab(node.dataset.filter));
   ['searchInput','industryFilter','sortSelect'].forEach(id=>$(id).addEventListener(id==='searchInput'?'input':'change',()=>{page=1;render();}));
   $('clearFilters').onclick=()=>{clearFilters();render();};
-  $('nextBtn').onclick=()=>{const next=state.leads.find(x=>x.status==='pending');if(!next)return;clearFilters();tab='pending';page=Math.floor(C.filterLeads(state.leads,{tab:'pending'}).findIndex(x=>x.id===next.id)/PAGE_SIZE)+1;render();const target=$('card-'+next.id);target.classList.add('highlight');target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});target.tabIndex=-1;target.focus({preventScroll:true});setTimeout(()=>target.classList.remove('highlight'),1800);};
-  document.querySelectorAll('[data-close]').forEach(node=>node.onclick=()=>$(node.dataset.close).close());
+  $('nextBtn').onclick=()=>{const next=nextWork();if(next)openMessage(next.id);else toast('現在の絞り込みに未送信の会社はありません');};
+  document.querySelectorAll('[data-close]').forEach(node=>node.onclick=()=>{if(node.dataset.close==='messageDialog'&&!saveBeforeLeaving())return;$(node.dataset.close).close();});
   const fieldMap={leadName:'name',leadRegion:'region',leadIndustry:'industry',leadStatus:'status',leadHome:'homeUrl',leadContact:'contactUrl',leadLine:'lineUrl',leadDemo:'demoUrl',leadPhone:'phone',leadEmail:'email',leadIssue:'issue',leadProposal:'proposal',leadEvidence:'evidenceUrl',leadChecked:'checkedAt',leadSales:'salesCheck',leadScope:'checkedPages',leadExclude:'excludeReason',leadNotes:'notes'};
   function openEdit(id) {
     const lead=state.leads.find(x=>x.id===id)||{status:'pending',salesCheck:'未確認'};
@@ -130,7 +125,7 @@
   }
   $('addBtn').onclick=()=>openEdit('');
   $('editForm').onsubmit=event=>{
-    event.preventDefault();
+    event.preventDefault();const before=state;
     try {
       const id=$('leadId').value||('lead-'+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)));
       const old=state.leads.find(x=>x.id===id),raw={...old,id};
@@ -139,22 +134,32 @@
       if(raw.status==='sent'){raw.sentAt=old?.status==='sent'?old.sentAt:new Date().toISOString();raw.sentBy=old?.status==='sent'?old.sentBy:state.settings.userName||'未設定';}
       else{raw.sentAt='';raw.sentBy='';}
       const lead=C.normalizeLead(raw);
-      if(old)state.leads=state.leads.map(x=>x.id===id?lead:x);else state.leads.push(lead);
-      persist();updateIndustries();render();$('editDialog').close();toast(old?'店舗情報を保存しました':'店舗を追加しました');
-    }catch(error){$('editError').textContent=error.message;$('editError').hidden=false;$('editError').scrollIntoView({block:'nearest'});}
+      state={...state,leads:old?state.leads.map(x=>x.id===id?lead:x):[...state.leads,lead]};
+      if(!persist()){state=before;return;}updateIndustries();render();$('editDialog').close();toast(old?'店舗情報を保存しました':'店舗を追加しました');
+    }catch(error){state=before;$('editError').textContent=error.message;$('editError').hidden=false;$('editError').scrollIntoView({block:'nearest'});}
   };
-  async function clipboard(text) {
-    try {if(!navigator.clipboard?.writeText)throw new Error('fallback');await navigator.clipboard.writeText(text);toast('本文をコピーしました');return true;}
-    catch {const field=el('textarea');field.value=text;field.style.position='fixed';field.style.opacity='0';const host=document.querySelector('dialog[open]')||document.body;host.append(field);field.select();let copied=false;try{copied=document.execCommand('copy');}catch{}field.remove();if(copied)toast('本文をコピーしました');else toast('コピーできませんでした。本文の確認画面で選択してコピーしてください。');return copied;}
+  async function clipboard(text,notice='本文をコピーしました') {
+    try {if(!navigator.clipboard?.writeText)throw new Error('fallback');await navigator.clipboard.writeText(text);toast(notice);return true;}
+    catch {const field=el('textarea');field.value=text;field.style.position='fixed';field.style.opacity='0';const host=document.querySelector('dialog[open]')||document.body;host.append(field);field.select();let copied=false;try{copied=document.execCommand('copy');}catch{}field.remove();if(copied)toast(notice);else toast('コピーできませんでした。本文の確認画面で選択してコピーしてください。');return copied;}
   }
-  async function copyMessage(lead) {if(!await clipboard(C.buildMessage(lead,state.settings)))openMessage(lead.id);}
-  function openMessage(id) {messageId=id;const lead=state.leads.find(x=>x.id===id);$('messageTitle').textContent=lead.name;$('messageText').value=C.buildMessage(lead,state.settings);$('messageDialog').showModal();}
-  $('resetMessage').onclick=()=>{const lead={...state.leads.find(x=>x.id===messageId),message:''};$('messageText').value=C.buildMessage(lead,state.settings);};
-  $('copyPreview').onclick=()=>clipboard($('messageText').value);
-  $('messageForm').onsubmit=event=>{event.preventDefault();const message=$('messageText').value;if(message.length>12000){toast('本文は12,000文字以内で保存してください。');return;}state.leads=state.leads.map(x=>x.id===messageId?{...x,message}:x);persist();$('messageDialog').close();toast('店舗専用の本文を保存しました');};
+  async function copyMessage(lead) {const current=state.leads.find(x=>x.id===lead.id);if(!current)return;if(!await clipboard(C.buildMessage(current,state.settings)))openMessage(current.id);}
+  function workList(){return C.filterLeads(state.leads,{tab:'all',query:$('searchInput').value,industry:$('industryFilter').value,sort:$('sortSelect').value});}
+  function nextWork(id=''){const list=workList(),at=list.findIndex(x=>x.id===id);return [...list.slice(at+1),...list.slice(0,at+1)].find(x=>x.status==='pending'&&x.id!==id);}
+  function workStatus(){const lead=state.leads.find(x=>x.id===messageId);$('workStatus').textContent=lead.status==='sent'?`送信済み · ${date(lead.sentAt)} · ${lead.sentBy||'未設定'}`:'未送信';$('recordSent').textContent=lead.status==='sent'?'未送信に戻す':'送信済みにする';$('workNext').disabled=!nextWork(messageId);}
+  function openMessage(id){messageId=id;const lead=state.leads.find(x=>x.id===id);$('messageTitle').textContent=lead.name;$('messageRegion').textContent=[lead.region,lead.industry].filter(Boolean).join(' / ');$('messageText').value=C.buildMessage(lead,state.settings);messageBaseline=$('messageText').value;$('messageSaveState').textContent=lead.message?'会社別の保存済み本文':'共通本文から作成（宛名は自動入力）';$('workContacts').replaceChildren();for(const [label,url]of [['公式LINEを開く',lead.lineUrl],['問い合わせページを開く',lead.contactUrl],['現在のHPを開く',lead.homeUrl]]){const item=link(label,url,'button button-light');if(item)$('workContacts').append(item);}if(lead.email)$('workContacts').append(button('メールアドレスをコピー','button button-light',()=>clipboard(lead.email,'メールアドレスをコピーしました')));if(!$('workContacts').children.length)$('workContacts').append(el('p','','連絡先は未登録です。会社情報から登録してください。'));workStatus();if(!$('messageDialog').open)$('messageDialog').showModal();$('messageDialog').querySelector('.modal-body').scrollTop=0;}
+  function saveMessage(){const message=$('messageText').value;if(!message.trim()){$('messageSaveState').textContent='本文を入力してください';return false;}if(message.length>12000){$('messageSaveState').textContent='12,000文字以内で入力してください';return false;}const before=state;state={...state,leads:state.leads.map(x=>x.id===messageId?{...x,message}:x)};if(!persist()){state=before;$('messageSaveState').textContent='端末に保存できていません。本文を控えてから再試行してください。';return false;}messageBaseline=message;$('messageSaveState').textContent='この会社の本文を保存しました';return true;}
+  function saveBeforeLeaving(){return $('messageText').value===messageBaseline||saveMessage();}
+  $('messageText').oninput=()=>{$('messageSaveState').textContent=$('messageText').value===messageBaseline?'変更はありません':'未保存の変更があります（閉じるときに保存します）';};
+  $('messageDialog').addEventListener('cancel',event=>{if(!saveBeforeLeaving())event.preventDefault();});
+  $('resetMessage').onclick=()=>{if(!confirm('本文を共通テンプレートで作り直しますか？'))return;const lead={...state.leads.find(x=>x.id===messageId),message:''};$('messageText').value=C.buildMessage(lead,state.settings);$('messageText').oninput();};
+  $('copyPreview').onclick=async()=>{if(saveMessage())await clipboard($('messageText').value);};
+  $('messageForm').onsubmit=event=>{event.preventDefault();if(saveMessage())toast('会社別の本文を保存しました');};
+  $('recordSent').onclick=()=>{if(!saveBeforeLeaving())return;const lead=state.leads.find(x=>x.id===messageId),before=state;state=C.setSent(state,messageId,lead.status!=='sent',state.settings.userName);if(!persist()){state=before;$('messageSaveState').textContent='送信記録を保存できませんでした。再試行してください。';return;}render();workStatus();toast(lead.status==='sent'?'未送信に戻しました':`${lead.name}を送信済みとして記録しました`);};
+  $('workNext').onclick=()=>{if(!saveBeforeLeaving())return;const next=nextWork(messageId);if(next)openMessage(next.id);};
+  window.addEventListener('beforeunload',event=>{if($('messageDialog').open&&$('messageText').value!==messageBaseline){event.preventDefault();event.returnValue='';}});
   function openSettings() {$('settingsName').value=state.settings.userName;$('settingsCompany').value=state.settings.companyName;$('settingsUrl').value=state.settings.serviceUrl;$('settingsFirst').value=state.settings.firstTemplate;$('settingsError').hidden=true;$('settingsDialog').showModal();}
   $('navSettings').onclick=openSettings;$('profileBtn').onclick=openSettings;
-  $('settingsForm').onsubmit=event=>{event.preventDefault();try{state.settings=C.normalizeSettings({...state.settings,userName:$('settingsName').value,companyName:$('settingsCompany').value,serviceUrl:$('settingsUrl').value,firstTemplate:$('settingsFirst').value});persist();render();$('settingsDialog').close();toast('設定を保存しました');}catch(error){$('settingsError').textContent=error.message;$('settingsError').hidden=false;}};
+  $('settingsForm').onsubmit=event=>{event.preventDefault();const before=state;try{state={...state,settings:C.normalizeSettings({...state.settings,userName:$('settingsName').value,companyName:$('settingsCompany').value,serviceUrl:$('settingsUrl').value,firstTemplate:$('settingsFirst').value})};if(!persist()){state=before;return;}render();$('settingsDialog').close();toast('設定を保存しました');}catch(error){state=before;$('settingsError').textContent=error.message;$('settingsError').hidden=false;}};
   function download(content,name,type) {const url=URL.createObjectURL(new Blob([content],{type}));const a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);}
   const stamp=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
   $('dataBtn').onclick=()=>{$('dataDialog').showModal();};
@@ -167,7 +172,7 @@
     try{if(file.size>5*1024*1024)throw new Error('5MB以内のJSONファイルを選んでください。');pendingImport=C.parseState(JSON.parse(await file.text()));const s=C.stats(pendingImport.leads);$('importSummary').textContent=`読込内容：対象 ${s.total}件（送信済み ${s.sent}件）／除外 ${s.excluded}件`;$('importPreview').hidden=false;}
     catch(error){$('importError').textContent=error instanceof SyntaxError?'JSONの形式が正しくありません。':error.message;$('importError').hidden=false;}
   };
-  $('confirmImport').onclick=()=>{if(!pendingImport)return;try{state=document.querySelector('input[name="importMode"]:checked').value==='replace'?C.parseState(pendingImport):C.mergeStates(state,pendingImport);persist();updateIndustries();clearFilters();tab='all';render();pendingImport=null;$('importPreview').hidden=true;$('importFile').value='';$('dataDialog').close();toast('データを読み込みました');}catch(error){$('importError').textContent=error.message;$('importError').hidden=false;}};
+  $('confirmImport').onclick=()=>{if(!pendingImport)return;const before=state;try{state=document.querySelector('input[name="importMode"]:checked').value==='replace'?C.parseState(pendingImport):C.mergeStates(state,pendingImport);if(!persist()){state=before;return;}updateIndustries();clearFilters();tab='all';render();pendingImport=null;$('importPreview').hidden=true;$('importFile').value='';$('dataDialog').close();toast('データを読み込みました');}catch(error){state=before;$('importError').textContent=error.message;$('importError').hidden=false;}};
   document.addEventListener('keydown',event=>{if(event.key==='/'&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){event.preventDefault();$('searchInput').focus();}});
   updateIndustries();render();if(startupWarning)toast(startupWarning);
 })();
