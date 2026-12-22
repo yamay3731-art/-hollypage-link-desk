@@ -90,7 +90,7 @@
     else {
       const row=el('div','status-row'),label=el('label','sent-check'),check=el('input');check.type='checkbox';check.checked=lead.status==='sent';check.setAttribute('aria-label',`${lead.name}を送信済みにする`);
       check.addEventListener('change',()=>{const before=state,sent=check.checked;state=C.setSent(state,lead.id,sent,state.settings.userName);if(!persist()){state=before;check.checked=lead.status==='sent';return;}render();toast(sent?'送信済みとして記録しました':'未送信に戻しました');});
-      label.append(check,document.createTextNode('送信済み'));row.append(label);
+      label.append(check,document.createTextNode(lead.status==='sent'?'送信済み':'未送信'));row.append(label);
       if (lead.status==='sent') row.append(el('span','sent-meta',`${date(lead.sentAt)} · ${lead.sentBy||'未設定'}`));
       node.append(row);
       const target=lead.lineUrl||lead.contactUrl||lead.homeUrl;
